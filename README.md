@@ -101,3 +101,9 @@ Maths_Quest_Netlify_V6/
         ├── health.mjs
         └── tutor.mjs
 ```
+
+
+## Error diagnostics (updated)
+
+If the AI request fails, the Ask Maths panel now shows technical diagnostics:
+HTTP status, OpenAI error code/type, configured model, API-key configuration status, and request ID when supplied. The actual API key is never returned to the browser, displayed in the page, or written to logs. For `429 insufficient_quota`, the message specifically directs the site owner to check API billing/credits and usage limits.
