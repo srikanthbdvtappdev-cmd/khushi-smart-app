@@ -122,3 +122,10 @@ To deploy, replace the contents of your existing GitHub repository with this ZIP
 - A visible warning is added if MathJax fails to render.
 - Added a `maths-quest-version` meta marker (`6.4-fraction-visual-fix`) to verify the deployed frontend.
 - The AI Function and API response schema are unchanged.
+
+\n## V6.5 — Math expressions in all answer fields
+- Applies MathJax delimiter normalization to every text field, including intro, explanations, quick check, common mistake, and practice question.
+- Repairs common bare LaTeX fragments when delimiters are missing.
+- Waits for the deferred MathJax library to finish loading before typesetting each newly inserted answer.
+- Shows a visible fallback notice if MathJax cannot load or typesetting fails.
+- Keeps the existing V6.4 fraction-bar visual renderer and backend function unchanged.

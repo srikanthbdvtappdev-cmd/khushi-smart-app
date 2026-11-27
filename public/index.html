@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Maths Quest — Class 8 Smart Study & Practice Tests</title>
-<meta name="maths-quest-version" content="6.4-fraction-visual-fix">
+<meta name="maths-quest-version" content="6.5-math-text-rendering-fix">
 <script>window.MathJax={startup:{typeset:false},tex:{inlineMath:[['\\(','\\)'],['$','$']],displayMath:[['\\[','\\]']]},options:{skipHtmlTags:['script','noscript','style','textarea','pre','code']}};</script>
 <script defer src="https://cdn.jsdelivr.net/npm/mathjax@3/es5/tex-chtml.js"></script>
 <style>
@@ -119,7 +119,7 @@ main { background:transparent !important; }
 
 .math-render-warning{display:block;color:#a34b25;margin-top:8px;font-weight:700}
 </style>
-</head>
+<!-- Maths Quest frontend version: 6.5-math-text-rendering-fix -->\n</head>
 <body>
 <header class="top"><div class="nav">
  <div class="brand"><span class="logo">∑</span> Maths Quest <span style="font:800 11px Nunito;color:#9b91d8">CLASS 8</span></div>
@@ -588,20 +588,52 @@ function removeQuestionImage(){pendingQuestionImage=null;document.getElementById
 function escapeHtml(v){return String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));}
 function normalizeMathDelimiters(value){
  let text=String(value??'').trim();
- // Repair common JSON/Markdown double escaping before MathJax sees the text.
+ // JSON normally decodes \\( to \(, but tolerate accidentally double-escaped delimiters.
  text=text.replace(/\\\\([()[\]])/g,'\\$1');
- // If a model accidentally returns a bare LaTeX equation, make it display math.
- const hasDelimiter=/\\\(|\\\[|\$/.test(text);
- const hasLatex=/\\(?:frac|sqrt|text|times|div|cdot|approx|leq|geq|Rightarrow|pi|theta)\b/.test(text);
- if(!hasDelimiter && hasLatex) text='\\['+text+'\\]';
+ // If a field contains bare LaTeX fragments, wrap each common expression so
+ // MathJax can render it even when the model omitted delimiters.
+ if(!/\\\(|\\\[|\$/.test(text)){
+   text=text.replace(/\\(?:frac|dfrac|tfrac)\s*\{[^{}]*\}\s*\{[^{}]*\}|\\sqrt(?:\[[^\]]+\])?\s*\{[^{}]*\}|\\(?:times|div|cdot|pm|leq|geq|neq|approx|pi|theta|angle|degree)\b(?:\s*\{[^{}]*\})?/g,
+     m=>'\\('+m+'\\)');
+   // A field that is only a LaTeX equation can safely use display delimiters.
+   if(!/\\\(|\\\[|\$/.test(text) && /\\(?:frac|dfrac|tfrac|sqrt|sum|int)\b/.test(text)){
+     text='\\['+text+'\\]';
+   }
+ }
  return text;
 }
 function formatTutorText(value){
- let text=escapeHtml(String(value??''));
+ let text=escapeHtml(normalizeMathDelimiters(value));
  return text.replace(/\*\*(.+?)\*\*/g,'<strong>$1</strong>');
 }
 function formatTutorMath(value){
  return escapeHtml(normalizeMathDelimiters(value));
+}
+async function typesetTutorMath(element){
+ if(!element) return;
+ // MathJax is loaded from a deferred CDN script. Wait briefly for it to become
+ // ready instead of silently skipping typesetting when the answer arrives first.
+ for(let i=0;i<80 && !window.MathJax?.typesetPromise;i++){
+   await new Promise(resolve=>setTimeout(resolve,100));
+ }
+ if(!window.MathJax?.typesetPromise){
+   const note=document.createElement('small');
+   note.className='math-render-warning';
+   note.textContent='Math rendering is unavailable right now. Please check your internet connection and refresh.';
+   element.appendChild(note);
+   return;
+ }
+ try{
+   if(window.MathJax.startup?.promise) await window.MathJax.startup.promise;
+   window.MathJax.typesetClear?.([element]);
+   await window.MathJax.typesetPromise([element]);
+ }catch(mathErr){
+   console.error('MathJax rendering failed:',mathErr);
+   const note=document.createElement('small');
+   note.className='math-render-warning';
+   note.textContent='Some equations could not be formatted. Please refresh and try again.';
+   element.appendChild(note);
+ }
 }
 function cleanStepHeading(value,index){
  const heading=String(value??'').replace(/^\s*(?:(?:step)\s*)?\d+\s*[.)：:-]\s*/i,'').trim();
@@ -667,7 +699,7 @@ function renderTutorVisual(v){
  return `<div class="ai-visual"><b>👀 Let's picture it</b>${svg}<p>${escapeHtml(v.description||v.label||'A visual model to support the explanation.')}</p></div>`;
 }
 function appendUserBubble(text,image){const history=document.getElementById('chatHistory');const img=image?`<img class="chat-image" src="${image}" alt="Uploaded maths question">`:'';history.insertAdjacentHTML('beforeend',`<div class="chat-user"><b>You</b><p>${escapeHtml(text||'Please solve the attached question.')}</p>${img}</div>`);history.scrollTop=history.scrollHeight;}
-async function askMathBuddy(){const input=document.getElementById('mathQuestion'),text=input.value.trim(),out=document.getElementById('chatHistory');if(!text&&!pendingQuestionImage){input.focus();return;}if(text.length>3000){alert('Please keep your question under 3,000 characters.');return;}const image=pendingQuestionImage?.dataUrl||null;appendUserBubble(text,image);tutorConversation.push({role:'user',content:text||'Please read and solve the maths question in this image.'});const send=document.getElementById('askSend');send.disabled=true;send.textContent='Thinking…';const loading=document.createElement('div');loading.className='ai-loading';loading.id='aiLoading';loading.innerHTML='<span></span><span></span><span></span><b>Working through the maths…</b>';out.appendChild(loading);out.scrollTop=out.scrollHeight;input.value='';removeQuestionImage();try{const payload={messages:tutorConversation.slice(-10),imageDataUrl:image};const res=await fetch('/api/tutor',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(payload)});const data=await res.json();if(!res.ok)throw new Error(data.error||'The tutor could not answer just now.');const answer=data.answer;out.insertAdjacentHTML('beforeend',renderTutorAnswer(answer));if(window.MathJax?.startup?.promise){try{await window.MathJax.startup.promise;window.MathJax.typesetClear?.([out.lastElementChild]);await window.MathJax.typesetPromise([out.lastElementChild]);}catch(mathErr){console.error('MathJax rendering failed:',mathErr);const note=document.createElement('small');note.className='math-render-warning';note.textContent='Math formatting could not load. Check your internet connection and refresh.';out.lastElementChild?.appendChild(note);}}tutorConversation.push({role:'assistant',content:JSON.stringify(answer)});setTutorStatus(true,'Ready · AI connected');}catch(err){out.insertAdjacentHTML('beforeend',`<div class="ai-error"><b>Couldn't reach the AI tutor</b><p>${escapeHtml(err.message)}</p><small>Check that the Netlify Functions are deployed and OPENAI_API_KEY is set in Netlify environment variables.</small></div>`);setTutorStatus(false,'Connection issue');}finally{document.getElementById('aiLoading')?.remove();send.disabled=false;send.textContent='Ask tutor ✨';out.scrollTop=out.scrollHeight;}}
+async function askMathBuddy(){const input=document.getElementById('mathQuestion'),text=input.value.trim(),out=document.getElementById('chatHistory');if(!text&&!pendingQuestionImage){input.focus();return;}if(text.length>3000){alert('Please keep your question under 3,000 characters.');return;}const image=pendingQuestionImage?.dataUrl||null;appendUserBubble(text,image);tutorConversation.push({role:'user',content:text||'Please read and solve the maths question in this image.'});const send=document.getElementById('askSend');send.disabled=true;send.textContent='Thinking…';const loading=document.createElement('div');loading.className='ai-loading';loading.id='aiLoading';loading.innerHTML='<span></span><span></span><span></span><b>Working through the maths…</b>';out.appendChild(loading);out.scrollTop=out.scrollHeight;input.value='';removeQuestionImage();try{const payload={messages:tutorConversation.slice(-10),imageDataUrl:image};const res=await fetch('/api/tutor',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(payload)});const data=await res.json();if(!res.ok)throw new Error(data.error||'The tutor could not answer just now.');const answer=data.answer;out.insertAdjacentHTML('beforeend',renderTutorAnswer(answer));await typesetTutorMath(out.lastElementChild);tutorConversation.push({role:'assistant',content:JSON.stringify(answer)});setTutorStatus(true,'Ready · AI connected');}catch(err){out.insertAdjacentHTML('beforeend',`<div class="ai-error"><b>Couldn't reach the AI tutor</b><p>${escapeHtml(err.message)}</p><small>Check that the Netlify Functions are deployed and OPENAI_API_KEY is set in Netlify environment variables.</small></div>`);setTutorStatus(false,'Connection issue');}finally{document.getElementById('aiLoading')?.remove();send.disabled=false;send.textContent='Ask tutor ✨';out.scrollTop=out.scrollHeight;}}
 function askFollowup(prompt){const input=document.getElementById('mathQuestion');input.value=prompt;askMathBuddy();}
 document.getElementById('mathQuestion')?.addEventListener('keydown',e=>{if(e.key==='Enter'&&(e.ctrlKey||e.metaKey)){e.preventDefault();askMathBuddy();}});
 checkTutorServer();
