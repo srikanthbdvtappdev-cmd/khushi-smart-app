@@ -101,3 +101,24 @@ Maths_Quest_Netlify_V6/
         ├── health.mjs
         └── tutor.mjs
 ```
+
+
+## V6.3 — Stable maths answer formatting
+
+This update addresses two causes of the duplicated/vanishing maths output:
+
+- The model prompt now requires unnumbered step headings because the website itself displays the numbered step badges.
+- The model is instructed to keep prose in plain English and place equations in the dedicated `math` field, wrapped in MathJax delimiters. Final-answer equations must also use delimiters.
+- The frontend strips accidental numbering from step headings and wraps bare LaTeX commands in the maths field in display delimiters as a fallback.
+- MathJax is run after the answer is inserted into the chat.
+
+To deploy, replace the contents of your existing GitHub repository with this ZIP's contents, commit and push, then wait for the Netlify production deploy to finish. Do not upload the ZIP as a single file to the publish directory.
+
+
+## V6.4 — Fraction visual and MathJax lifecycle fix
+- Fraction visuals now draw two separate, equal-width bars, each divided into its own denominator-sized parts, with the numerator shaded.
+- Fraction values are simplified to small integer fractions for the diagram (for example, 0.75 becomes 3/4).
+- Dynamic MathJax rendering waits for MathJax startup before typesetting each inserted tutor answer.
+- A visible warning is added if MathJax fails to render.
+- Added a `maths-quest-version` meta marker (`6.4-fraction-visual-fix`) to verify the deployed frontend.
+- The AI Function and API response schema are unchanged.
