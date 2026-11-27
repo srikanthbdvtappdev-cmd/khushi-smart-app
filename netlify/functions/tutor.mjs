@@ -179,44 +179,14 @@ export default async (request, context) => {
     const answer = JSON.parse(response.output_text);
     return json({ answer, model: MODEL });
   } catch (error) {
-    // Log diagnostic metadata only. Never log or return the secret API key.
-    const status = Number(error?.status || 500);
-    const code = String(error?.code || error?.error?.code || "unknown_error");
-    const type = String(error?.type || error?.error?.type || "unknown");
-    const requestId = String(error?.request_id || error?.headers?.["x-request-id"] || "");
-    console.error("Maths tutor API diagnostic:", JSON.stringify({
-      status, code, type, model: MODEL, apiKeyConfigured: Boolean(apiKey), requestId
-    }));
-
-    const diagnostics = {
-      httpStatus: status,
-      errorCode: code,
-      errorType: type,
-      model: MODEL,
-      apiKeyStatus: apiKey ? "Configured (value hidden)" : "Missing",
-      requestId: requestId || "Not supplied"
-    };
-
-    if (status === 401) {
-      return json({
-        error: "The API key was not accepted. Check that the correct OPENAI_API_KEY is set in Netlify.",
-        diagnostics
-      }, 503);
+    console.error("Maths tutor function failed:", error?.message || error);
+    if (error?.status === 401) {
+      return json({ error: "The API key was not accepted. Check OPENAI_API_KEY in Netlify." }, 503);
     }
-    if (status === 429) {
-      const exhausted = code === "insufficient_quota" ||
-        /credit balance|quota|billing/i.test(String(error?.message || ""));
-      return json({
-        error: exhausted
-          ? "OpenAI reports that the API project's credit balance or usage quota is exhausted. Check API billing and usage limits."
-          : "OpenAI rate limit reached. Please wait briefly and try again.",
-        diagnostics
-      }, 429);
+    if (error?.status === 429) {
+      return json({ error: "The AI service is busy or your API project has reached its usage limit. Please try again later." }, 429);
     }
-    return json({
-      error: "Something went wrong while solving this. Please try again.",
-      diagnostics
-    }, 500);
+    return json({ error: "Something went wrong while solving this. Please try again." }, 500);
   }
 };
 
