@@ -1,0 +1,15 @@
+MATHS QUEST V6 — QUICK DEPLOY CHECKLIST
+
+[ ] Create a GitHub repository.
+[ ] Upload the contents of this folder to the repository root.
+[ ] Confirm netlify.toml, package.json, public/index.html and netlify/functions/ are present.
+[ ] Import the GitHub repository in Netlify.
+[ ] Add OPENAI_API_KEY in Netlify Project configuration > Environment variables.
+[ ] Ensure the variable is available to Functions.
+[ ] Add OPENAI_MODEL = gpt-5.5 (or a model enabled for your API project).
+[ ] Redeploy after saving environment variables.
+[ ] Test https://YOUR-SITE.netlify.app/api/health (configured should be true).
+[ ] Test Ask Maths with a typed question and a photo.
+[ ] Set OpenAI usage budget/alerts before sharing with students.
+
+Do not commit your API key or .env file.
